@@ -15,6 +15,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;
 import ma.emsi.elmahiaya.tp4.rag.MagasinEmbeddings;
+import ma.emsi.elmahiaya.tp4.rag.QueryRouterPourEviterRag;
 
 import java.io.Serializable;
 import java.util.Collection;
@@ -25,7 +26,8 @@ import java.util.logging.Logger;
 /**
  * Classe "métier" qui travaille avec le LLM (Gemini) en utilisant LangChain4j.
  * Le LLM répond en s'appuyant sur 2 supports de cours (RAG) :
- * - routage : le LM choisit le support de cours à utiliser.
+ * - routage : le LM choisit le support de cours à utiliser ;
+ * - pas de RAG si la question ne porte pas sur l'IA.
  * De portée Dependent : l'instance sera supprimée quand l'instance du backing bean sera supprimée.
  * Implémente Serializable car le backing bean (de portée view) l'implémente.
  */
@@ -91,8 +93,11 @@ public class LlmClient implements Serializable {
             return contentRetrievers;
         };
 
+        // Pas de RAG si la question ne porte pas sur l'IA
+        QueryRouter queryRouter = new QueryRouterPourEviterRag(model, queryRouterSupports);
+
         RetrievalAugmentor retrievalAugmentor = DefaultRetrievalAugmentor.builder()
-                .queryRouter(queryRouterSupports)
+                .queryRouter(queryRouter)
                 .build();
 
         // Mémoire de la conversation
