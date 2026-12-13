@@ -8,7 +8,7 @@ import dev.langchain4j.model.google.genai.GoogleGenAiChatModel;
 import dev.langchain4j.rag.DefaultRetrievalAugmentor;
 import dev.langchain4j.rag.RetrievalAugmentor;
 import dev.langchain4j.rag.content.retriever.ContentRetriever;
-import dev.langchain4j.rag.query.router.DefaultQueryRouter;
+import dev.langchain4j.rag.query.router.LanguageModelQueryRouter;
 import dev.langchain4j.rag.query.router.QueryRouter;
 import dev.langchain4j.service.AiServices;
 import jakarta.annotation.PostConstruct;
@@ -17,15 +17,22 @@ import jakarta.inject.Inject;
 import ma.emsi.elmahiaya.tp4.rag.MagasinEmbeddings;
 
 import java.io.Serializable;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.logging.Logger;
 
 /**
  * Classe "métier" qui travaille avec le LLM (Gemini) en utilisant LangChain4j.
- * Le LLM répond en s'appuyant sur 2 supports de cours (RAG).
+ * Le LLM répond en s'appuyant sur 2 supports de cours (RAG) :
+ * - routage : le LM choisit le support de cours à utiliser.
  * De portée Dependent : l'instance sera supprimée quand l'instance du backing bean sera supprimée.
  * Implémente Serializable car le backing bean (de portée view) l'implémente.
  */
 @Dependent
 public class LlmClient implements Serializable {
+
+    private static final Logger LOGGER = Logger.getLogger(LlmClient.class.getName());
 
     /**
      * Magasins d'embeddings des 2 supports de cours (phase 1 du RAG, faite au démarrage de l'application).
@@ -64,13 +71,28 @@ public class LlmClient implements Serializable {
 
         // ===== Phase 2 du RAG =====
 
-        // Les 2 supports de cours sont utilisés pour toutes les questions
+        // Routage : le LM choisit le support de cours d'après la description de leur contenu
         ContentRetriever contentRetrieverRag = magasinEmbeddings.getContentRetrieverRag();
         ContentRetriever contentRetrieverMl = magasinEmbeddings.getContentRetrieverMl();
-        QueryRouter queryRouter = new DefaultQueryRouter(contentRetrieverRag, contentRetrieverMl);
+        Map<ContentRetriever, String> descriptions = new HashMap<>();
+        descriptions.put(contentRetrieverRag,
+                "Support de cours sur le fine-tuning et le RAG (Retrieval Augmented Generation) : "
+                + "embeddings, bases de données vectorielles, découpage des documents, LangChain4j");
+        descriptions.put(contentRetrieverMl,
+                "Support de cours sur le machine learning : apprentissage supervisé et non supervisé, "
+                + "régression, classification, réseaux de neurones, entraînement et évaluation des modèles");
+        QueryRouter languageModelQueryRouter = new LanguageModelQueryRouter(model, descriptions);
+        // Pour voir dans les logs de Payara le ou les supports de cours choisis par le LM
+        Map<ContentRetriever, String> nomsSupports = Map.of(contentRetrieverRag, "rag.pdf", contentRetrieverMl, "ml.pdf");
+        QueryRouter queryRouterSupports = query -> {
+            Collection<ContentRetriever> contentRetrievers = languageModelQueryRouter.route(query);
+            LOGGER.info("Supports de cours choisis pour '" + query.text() + "' : "
+                    + contentRetrievers.stream().map(nomsSupports::get).toList());
+            return contentRetrievers;
+        };
 
         RetrievalAugmentor retrievalAugmentor = DefaultRetrievalAugmentor.builder()
-                .queryRouter(queryRouter)
+                .queryRouter(queryRouterSupports)
                 .build();
 
         // Mémoire de la conversation
