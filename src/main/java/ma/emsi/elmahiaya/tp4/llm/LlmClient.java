@@ -10,6 +10,8 @@ import dev.langchain4j.rag.RetrievalAugmentor;
 import dev.langchain4j.rag.content.retriever.ContentRetriever;
 import dev.langchain4j.rag.query.router.LanguageModelQueryRouter;
 import dev.langchain4j.rag.query.router.QueryRouter;
+import dev.langchain4j.rag.query.transformer.CompressingQueryTransformer;
+import dev.langchain4j.rag.query.transformer.QueryTransformer;
 import dev.langchain4j.service.AiServices;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.Dependent;
@@ -27,7 +29,8 @@ import java.util.logging.Logger;
  * Classe "métier" qui travaille avec le LLM (Gemini) en utilisant LangChain4j.
  * Le LLM répond en s'appuyant sur 2 supports de cours (RAG) :
  * - routage : le LM choisit le support de cours à utiliser ;
- * - pas de RAG si la question ne porte pas sur l'IA.
+ * - pas de RAG si la question ne porte pas sur l'IA ;
+ * - transformation de la question (CompressingQueryTransformer) pour tenir compte de la conversation.
  * De portée Dependent : l'instance sera supprimée quand l'instance du backing bean sera supprimée.
  * Implémente Serializable car le backing bean (de portée view) l'implémente.
  */
@@ -96,7 +99,11 @@ public class LlmClient implements Serializable {
         // Pas de RAG si la question ne porte pas sur l'IA
         QueryRouter queryRouter = new QueryRouterPourEviterRag(model, queryRouterSupports);
 
+        // Transformation de la question pour qu'elle soit compréhensible sans l'historique de la conversation
+        QueryTransformer queryTransformer = new CompressingQueryTransformer(model);
+
         RetrievalAugmentor retrievalAugmentor = DefaultRetrievalAugmentor.builder()
+                .queryTransformer(queryTransformer)
                 .queryRouter(queryRouter)
                 .build();
 
