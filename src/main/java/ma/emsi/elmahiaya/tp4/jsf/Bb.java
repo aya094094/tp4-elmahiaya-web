@@ -172,6 +172,13 @@ public class Bb implements Serializable {
             this.listeRolesSysteme = new ArrayList<>();
             // Vous pouvez évidemment écrire ces rôles dans la langue que vous voulez.
             String role = """
+                    Tu es un assistant pour des étudiants qui suivent des cours sur l'intelligence artificielle.
+                    Réponds en français, en t'appuyant sur les informations des supports de cours quand elles
+                    te sont fournies. Si la question ne porte pas sur les cours, réponds normalement.
+                    """;
+            this.listeRolesSysteme.add(new SelectItem(role, "Assistant pour les cours d'IA (RAG)"));
+
+            role = """
                     You are a helpful assistant. You help the user to find the information they need.
                     If the user type a question, you answer it.
                     """;
